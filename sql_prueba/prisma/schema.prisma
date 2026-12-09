@@ -1,0 +1,15 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model producto {
+  id     Int    @id @default(autoincrement())
+  nombre String @unique @db.VarChar(100)
+  precio Float
+  stock  Int    @default(0)
+}
