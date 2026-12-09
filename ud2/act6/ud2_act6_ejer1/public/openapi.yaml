@@ -1,0 +1,334 @@
+openapi: 3.0.3
+info:
+  title: API de gestión de incidencias
+  description: API de TechSupport para gestionar las incidencias informáticas de los empleados. Los datos se almacenan en Mockly.
+  version: 1.0.0
+servers:
+  - url: /
+
+tags:
+  - name: Incidencias
+
+paths:
+  /api/incidencias:
+    get:
+      tags: [Incidencias]
+      summary: Listar incidencias
+      description: Devuelve todas las incidencias. Se pueden filtrar por estado y por prioridad.
+      parameters:
+        - name: estado
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Estado'
+        - name: prioridad
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Prioridad'
+      responses:
+        '200':
+          description: Listado de incidencias
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Incidencia'
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+    post:
+      tags: [Incidencias]
+      summary: Registrar una incidencia
+      description: Crea una incidencia nueva. La API calcula la prioridad y establece el estado pendiente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaIncidencia'
+            example:
+              titulo: Error de acceso al correo
+              departamento: Comercial
+              impacto: 3
+              urgencia: 2
+      responses:
+        '201':
+          description: Incidencia creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+  /api/incidencias/resumen:
+    get:
+      tags: [Incidencias]
+      summary: Resumen de incidencias
+      description: Calcula el resumen con todas las incidencias guardadas en Mockly.
+      responses:
+        '200':
+          description: Resumen actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resumen'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+  /api/incidencias/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+
+    get:
+      tags: [Incidencias]
+      summary: Consultar una incidencia
+      responses:
+        '200':
+          description: Incidencia solicitada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '404':
+          $ref: '#/components/responses/NoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+    put:
+      tags: [Incidencias]
+      summary: Actualizar una incidencia
+      description: Sustituye los datos de la incidencia. Conserva su id y su estado y recalcula la prioridad.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaIncidencia'
+            example:
+              titulo: Error de acceso al correo
+              departamento: Comercial
+              impacto: 1
+              urgencia: 1
+      responses:
+        '200':
+          description: Incidencia actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '404':
+          $ref: '#/components/responses/NoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+    delete:
+      tags: [Incidencias]
+      summary: Eliminar una incidencia
+      description: Solo se pueden eliminar las incidencias resueltas.
+      responses:
+        '204':
+          description: Incidencia eliminada
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '404':
+          $ref: '#/components/responses/NoEncontrada'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+  /api/incidencias/{id}/estado:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+
+    patch:
+      tags: [Incidencias]
+      summary: Cambiar el estado de una incidencia
+      description: Cambios permitidos pendiente → en_proceso → resuelta. No se puede saltar un estado ni retroceder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstado'
+            example:
+              estado: en_proceso
+      responses:
+        '200':
+          description: Estado cambiado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidencia'
+        '400':
+          $ref: '#/components/responses/PeticionIncorrecta'
+        '404':
+          $ref: '#/components/responses/NoEncontrada'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '502':
+          $ref: '#/components/responses/ErrorServicioExterno'
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identificador de la incidencia (lo genera Mockly)
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    Estado:
+      type: string
+      enum: [pendiente, en_proceso, resuelta]
+
+    Prioridad:
+      type: string
+      enum: [baja, media, alta]
+
+    Incidencia:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 4381
+        titulo:
+          type: string
+          example: Error de acceso al correo
+        departamento:
+          type: string
+          example: Comercial
+        impacto:
+          type: integer
+          minimum: 1
+          maximum: 3
+          example: 3
+        urgencia:
+          type: integer
+          minimum: 1
+          maximum: 3
+          example: 2
+        prioridad:
+          $ref: '#/components/schemas/Prioridad'
+        estado:
+          $ref: '#/components/schemas/Estado'
+
+    NuevaIncidencia:
+      type: object
+      additionalProperties: false
+      required: [titulo, departamento, impacto, urgencia]
+      properties:
+        titulo:
+          type: string
+          minLength: 5
+          maxLength: 100
+        departamento:
+          type: string
+          minLength: 2
+          maxLength: 50
+        impacto:
+          type: integer
+          minimum: 1
+          maximum: 3
+        urgencia:
+          type: integer
+          minimum: 1
+          maximum: 3
+
+    CambioEstado:
+      type: object
+      additionalProperties: false
+      required: [estado]
+      properties:
+        estado:
+          $ref: '#/components/schemas/Estado'
+
+    Resumen:
+      type: object
+      properties:
+        totalIncidencias:
+          type: integer
+          example: 3
+        pendientes:
+          type: integer
+          example: 1
+        enProceso:
+          type: integer
+          example: 1
+        resueltas:
+          type: integer
+          example: 1
+        prioridadAlta:
+          type: integer
+          example: 1
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            mensaje:
+              type: string
+            detalles:
+              description: Información adicional (por ejemplo, los problemas que detecta Zod)
+
+  responses:
+    PeticionIncorrecta:
+      description: Identificador, filtros, datos del cuerpo o JSON incorrectos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NoEncontrada:
+      description: La incidencia no existe
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflicto:
+      description: El cambio de estado no está permitido o la incidencia no está resuelta
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ErrorInterno:
+      description: Error de conexión con Mockly u otro error inesperado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ErrorServicioExterno:
+      description: Mockly ha devuelto una respuesta inesperada
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
